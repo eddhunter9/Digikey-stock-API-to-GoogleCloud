@@ -5,10 +5,8 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="c4d84d8b-5e94-45c6-bdaa-31959974675a" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/python-to-google-sheets/.env.example" beforeDir="false" afterPath="$PROJECT_DIR$/python-to-google-sheets/.env.example" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/python-to-google-sheets/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/python-to-google-sheets/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/python-to-google-sheets/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/python-to-google-sheets/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/python-to-google-sheets/get-refresh.py" beforeDir="false" afterPath="$PROJECT_DIR$/python-to-google-sheets/get-refresh.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/python-to-google-sheets/update-cell.py" beforeDir="false" afterPath="$PROJECT_DIR$/python-to-google-sheets/update-cell.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />

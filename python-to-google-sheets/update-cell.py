@@ -17,13 +17,14 @@ REFRESH_TOKEN_GS = os.getenv("REFRESH_TOKEN_GS")
 
 # --- Arkusz — ustaw ręcznie przed uruchomieniem ---
 SID = "1vPCcRckm19n-xNM6MCJcex5ROcxfh-UfaOZ8tie0mXg"
-SHEET_ID = 713868903
-SHEET_NAME = "baza_linki_oferty"
-START_ROW = 886
-COL_QTY = "W"
-COL_MPN = "E"
-COL_PRICE = "K"
-COL_STATUS = "Y"
+SHEET_ID = 987529878
+SHEET_NAME = "TySOM-M - plan"
+START_ROW = 5
+COL_QTY = "E"
+COL_MPN = "K"       # manufacturer PN — pierwsza próba
+COL_DK_MPN = "J"    # Digi-Key PN obok MPN — druga próba, gdy MPN nie trafi
+COL_PRICE = "V"
+COL_STATUS = "T"
 
 # --- Digi-Key / przebieg ---
 TOKEN_FILENAME = "digi_token.json"
@@ -42,6 +43,8 @@ DK_PRICING_BY_QTY_URL = (
 DK_REQUEST_TIMEOUT = 30
 
 JUNK_MPN = {"", "X", "-", "N/A", "NA", "NONE", "NULL", "?", ".", ".."}
+# Koniec bloku BOM: tyle kolejnych wierszy bez MPN/DK PN i skrypt nie idzie w tabelki poniżej.
+BLANK_ROWS_END_INPUT = 2
 AUTH_CODE = ""  # wklej świeży code tylko przy jednorazowej aktywacji OAuth
 
 _details_cache = {}
@@ -199,6 +202,27 @@ def is_junk_mpn(mpn):
     return False
 
 
+def looks_like_part_number(value):
+    """Odrzuca puste, placeholdery i etykiety tabelek (nagłówki, zdania)."""
+    text = str(value or "").strip()
+    if is_junk_mpn(text):
+        return False
+    if len(text) > 48:
+        return False
+    if text.count(" ") >= 2:
+        return False
+    if re.search(r"[\n\r\t]", text):
+        return False
+    letters_only = re.fullmatch(r"[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż\s\-_]+", text)
+    if letters_only and not re.search(r"\d", text):
+        return False
+    return True
+
+
+def is_bom_input_row(mpn, dk_mpn):
+    return looks_like_part_number(mpn) or looks_like_part_number(dk_mpn)
+
+
 def _dk_headers(token):
     return {
         "X-DIGIKEY-Locale-Language": DK_LOCALE_LANGUAGE,
@@ -339,6 +363,25 @@ def _keyword_search_v4(token, partnumber):
     return False
 
 
+def lookup_succeeded(payload, partnumber):
+    """True tylko przy ProductDetails albo dokładnym trafieniu KeywordSearch."""
+    if not payload or payload in (False, "RATE_LIMIT"):
+        return False
+    if payload.get("Product"):
+        return True
+    product = _unwrap_product(payload, partnumber)
+    if not product:
+        return False
+    needle = str(partnumber or "").strip().upper()
+    ids = {
+        str(product.get("ManufacturerProductNumber", "")).strip().upper(),
+        str(product.get("ManufacturerPartNumber", "")).strip().upper(),
+        str(product.get("DigiKeyProductNumber", "")).strip().upper(),
+        str(product.get("DigiKeyPartNumber", "")).strip().upper(),
+    }
+    return needle in ids and needle != ""
+
+
 def get_product_details(partnumber, token):
     if not token:
         log.error("Brak tokenu Digi-Key — odśwież OAuth (get_access_token).")
@@ -473,6 +516,7 @@ class GSheets:
         ranges = [
             f"{SHEET_NAME}!{COL_QTY}{start_row}:{COL_QTY}",
             f"{SHEET_NAME}!{COL_MPN}{start_row}:{COL_MPN}",
+            f"{SHEET_NAME}!{COL_DK_MPN}{start_row}:{COL_DK_MPN}",
         ]
         url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values:batchGet"
         response = requests.get(
@@ -485,15 +529,19 @@ class GSheets:
         if response.status_code != 200:
             raise RuntimeError(f"Sheets read failed: {response.status_code} {response.text[:300]}")
 
-        value_ranges = response.json().get("valueRanges", [])
-        qty_values = value_ranges[0].get("values", []) if len(value_ranges) > 0 else []
-        mpn_values = value_ranges[1].get("values", []) if len(value_ranges) > 1 else []
-        qty = [row[0] if row else "" for row in qty_values]
-        mpn = [row[0] if row else "" for row in mpn_values]
-        length = max(len(qty), len(mpn))
+        def col_values(idx):
+            value_ranges = response.json().get("valueRanges", [])
+            rows = value_ranges[idx].get("values", []) if len(value_ranges) > idx else []
+            return [row[0] if row else "" for row in rows]
+
+        qty = col_values(0)
+        mpn = col_values(1)
+        dk_mpn = col_values(2)
+        length = max(len(qty), len(mpn), len(dk_mpn))
         qty += [""] * (length - len(qty))
         mpn += [""] * (length - len(mpn))
-        return mpn, qty
+        dk_mpn += [""] * (length - len(dk_mpn))
+        return mpn, dk_mpn, qty
 
     def update_price_and_status(self, spreadsheet_id, start_row, prices, statuses):
         if not prices:
@@ -539,38 +587,62 @@ def main():
         raise SystemExit("Brak ważnego tokenu Digi-Key")
 
     log.info(
-        "Start | sheet=%s gid=%s from_row=%s cols MPN=%s QTY=%s PRICE=%s STATUS=%s",
+        "Start | sheet=%s gid=%s from_row=%s cols MPN=%s DK_MPN=%s QTY=%s PRICE=%s STATUS=%s",
         SHEET_NAME,
         SHEET_ID,
         START_ROW,
         COL_MPN,
+        COL_DK_MPN,
         COL_QTY,
         COL_PRICE,
         COL_STATUS,
     )
 
     gs = GSheets(REFRESH_TOKEN_GS)
-    mpn_list, qty_list = gs.load_mpn_qty(SID, START_ROW)
-    log.info("Wczytano %s wierszy MPN/QTY od wiersza %s", len(mpn_list), START_ROW)
+    mpn_list, dk_mpn_list, qty_list = gs.load_mpn_qty(SID, START_ROW)
+    log.info("Wczytano %s wierszy MPN/DK_MPN/QTY od wiersza %s", len(mpn_list), START_ROW)
 
     prices = []
     statuses = []
     stopped_on_limit = False
     next_row = START_ROW
+    blank_run = 0
 
-    for offset, (mpn, qty) in enumerate(zip(mpn_list, qty_list)):
+    for offset, (mpn, dk_mpn, qty) in enumerate(zip(mpn_list, dk_mpn_list, qty_list)):
         row_num = START_ROW + offset
         next_row = row_num
 
-        if not str(mpn).strip() or is_junk_mpn(mpn):
-            statuses.append("Not found")
-            prices.append(0)
-            log.info("row=%s | mpn=%r | skipped junk/empty", row_num, mpn)
+        if not is_bom_input_row(mpn, dk_mpn):
+            blank_run += 1
+            log.info(
+                "row=%s | mpn=%r dk=%r | poza BOM (%s/%s puste/nie-PN)",
+                row_num,
+                mpn,
+                dk_mpn,
+                blank_run,
+                BLANK_ROWS_END_INPUT,
+            )
+            if blank_run >= BLANK_ROWS_END_INPUT:
+                log.info(
+                    "Koniec bloku wejściowego na wierszu %s — nie czytam tabelek poniżej.",
+                    row_num,
+                )
+                next_row = row_num
+                break
+            # Jedna luka w BOM: zachowaj wyrównanie zapisu, nic nie wysyłaj do API.
+            prices.append("")
+            statuses.append("")
             next_row = row_num + 1
             continue
 
+        blank_run = 0
+        mpn_ok = looks_like_part_number(mpn)
+        dk_ok = looks_like_part_number(dk_mpn)
+
         qty_int = parse_qty(qty)
-        response_dict = get_product_details(mpn, token)
+        used_pn = str(mpn).strip() if mpn_ok else str(dk_mpn).strip()
+        used_source = "mpn" if mpn_ok else "dk_mpn"
+        response_dict = get_product_details(used_pn, token)
 
         if response_dict == "RATE_LIMIT":
             log.warning(
@@ -581,7 +653,21 @@ def main():
             next_row = row_num
             break
 
-        price, rate_raw = get_product_unit_price(response_dict, mpn, qty_int, token=token)
+        if mpn_ok and dk_ok and not lookup_succeeded(response_dict, used_pn):
+            log.info("row=%s | MPN %s nie znaleziony — druga próba DK PN %s", row_num, mpn, dk_mpn)
+            time.sleep(REQUEST_SLEEP_SEC)
+            response_dk = get_product_details(str(dk_mpn).strip(), token)
+            if response_dk == "RATE_LIMIT":
+                log.warning("429 na DK PN — przerywam na wierszu %s", row_num)
+                stopped_on_limit = True
+                next_row = row_num
+                break
+            if lookup_succeeded(response_dk, str(dk_mpn).strip()):
+                response_dict = response_dk
+                used_pn = str(dk_mpn).strip()
+                used_source = "dk_mpn"
+
+        price, rate_raw = get_product_unit_price(response_dict, used_pn, qty_int, token=token)
         if price == "RATE_LIMIT":
             log.warning("429 na PricingByQuantity — przerywam na wierszu %s", row_num)
             stopped_on_limit = True
@@ -592,9 +678,10 @@ def main():
         prices.append(price if isinstance(price, (int, float)) else 0)
         statuses.append(status)
         log.info(
-            "row=%s | mpn=%s | qty=%s | price=%s | status=%s",
+            "row=%s | source=%s | pn=%s | qty=%s | price=%s | status=%s",
             row_num,
-            mpn,
+            used_source,
+            used_pn,
             qty_int,
             prices[-1],
             status,

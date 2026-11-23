@@ -34,7 +34,7 @@ W `update-cell.py` ustaw ręcznie i sprawdź:
 
 - `START_ROW` — od którego wiersza czytać/pisać
 - `SID`, `SHEET_ID`, `SHEET_NAME`
-- `COL_MPN`, `COL_QTY`, `COL_PRICE`, `COL_STATUS`
+- `COL_MPN`, `COL_DK_MPN`, `COL_QTY`, `COL_PRICE`, `COL_STATUS`
 
 Po 429 / końcu biegu skrypt zapisuje podpowiedź `next_row` do `checkpoint.json` i logu — **nie startuje z niej automatycznie**; wklejasz wartość do `START_ROW` sam.
 
@@ -44,4 +44,4 @@ Po 429 / końcu biegu skrypt zapisuje podpowiedź `next_row` do `checkpoint.json
 python update-cell.py
 ```
 
-Skrypt dodatkowo: loguje do `run.log`, cache’uje MPN, pomija placeholdery (`X`, `N/A`, …), bierze cenę z progów / ewentualnie PricingByQuantity, przy 429 przerywa i zapisuje zebrane wiersze.
+Skrypt dodatkowo: najpierw szuka po `COL_MPN`, a gdy nie trafi — drugi raz po `COL_DK_MPN`; loguje do `run.log`, cache’uje numery, pomija placeholdery (`X`, `N/A`, …), bierze cenę z progów / ewentualnie PricingByQuantity, przy 429 przerywa i zapisuje zebrane wiersze.
