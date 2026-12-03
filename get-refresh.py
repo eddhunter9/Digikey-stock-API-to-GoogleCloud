@@ -1,21 +1,24 @@
 from requests import request
+import os
+from dotenv import load_dotenv
 
-# 1. Wypelnij credentials - te same co w update_cell
-CLIENT_ID = ""
-CLIENT_SECRET = ""
+load_dotenv()
+
+# 1. Wypelnij credentials - pobierane z .env (te same co w update_cell)
+CLIENT_ID = os.getenv("CLIENT_ID_GS")
+CLIENT_SECRET = os.getenv("CLIENT_SECRET_GS")
 
 # Wklej link do przeglądarki, wybierz konto i wklej code do ACCESS_CODE
 # 1-razowo, ale po dłuższym czasie może wymagać ponowienia!
-# Uzyj na edge a nie chrome(blokuje dostep)!
-# https://accounts.google.com/o/oauth2/auth?access_type=offline&approval_prompt=auto&client_id=1097952590698-er70obviqsgj3jk9psp730lkfta7kqqt.apps.googleusercontent.com&response_type=code&scope=https://www.googleapis.com/auth/spreadsheets&redirect_uri=http://localhost
+# Nie na mozilli! Na chrome
+#https://accounts.google.com/o/oauth2/auth?access_type=offline&approval_prompt=auto&client_id=1097952590698-er70obviqsgj3jk9psp730lkfta7kqqt.apps.googleusercontent.com&response_type=code&scope=https://www.googleapis.com/auth/spreadsheets&redirect_uri=http://localhost
 
-# 2. Wpisz kod aktywacyjny z url (odpowiedzi) po powyzszym linku
-ACCESS_CODE = ""
+ACCESS_CODE = "4/0ATsMZqAmU2P_1hW_xAM9vjfiWOwSco_NbKTBSvU-nRQYJuB1mmJtGf_UzrVo3wV-ZY6aTg"
 
-# 3. Uruchom skrypt, zeby uzyskać refresh token
+# 2. Uruchom skrypt, zeby uzyskać refresh token
 
 def main():
-    
+    # get refresh token/access token from access code
     url = "https://accounts.google.com/o/oauth2/token"
     data = {
         "grant_type": "authorization_code",
