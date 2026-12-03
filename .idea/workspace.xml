@@ -4,10 +4,10 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="c4d84d8b-5e94-45c6-bdaa-31959974675a" name="Changes" comment="">
+    <list default="true" id="c4d84d8b-5e94-45c6-bdaa-31959974675a" name="Changes" comment="both MPN and DK PN verification">
+      <change afterPath="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Update_at_23_11_2026_15_46_[Changes]/shelved.patch" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Update_at_23_11_2026_15_46__Changes_.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/python-to-google-sheets/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/python-to-google-sheets/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/python-to-google-sheets/update-cell.py" beforeDir="false" afterPath="$PROJECT_DIR$/python-to-google-sheets/update-cell.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -43,5 +43,9 @@
       <updated>1788422125641</updated>
     </task>
     <servers />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="both MPN and DK PN verification" />
+    <option name="LAST_COMMIT_MESSAGE" value="both MPN and DK PN verification" />
   </component>
 </project>
